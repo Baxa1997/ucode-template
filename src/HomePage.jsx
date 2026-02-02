@@ -64,7 +64,12 @@ const HomePage = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [isPromptLibraryOpen, setIsPromptLibraryOpen] = useState(false);
   const [prompt, setPrompt] = useState('');
+  const [suggestions, setSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [prevSuggestions, setPrevSuggestions] = useState([]); // To avoid layout shifts if needed
+  const [selectedIndex, setSelectedIndex] = useState(-1);
   const textareaRef = useRef(null);
+  const suggestionsRef = useRef(null);
 
   // Auto-resize textarea
   useEffect(() => {
@@ -74,25 +79,78 @@ const HomePage = () => {
     }
   }, [prompt]);
 
+  // Handle recommendations
+  useEffect(() => {
+    if (prompt.trim().length > 0) {
+      const filtered = samplePrompts.filter(p => 
+        p.toLowerCase().includes(prompt.toLowerCase()) && 
+        p.toLowerCase() !== prompt.toLowerCase()
+      ).slice(0, 5); // Limit to top 5
+      
+      setSuggestions(filtered);
+      setShowSuggestions(filtered.length > 0);
+      setSelectedIndex(-1);
+    } else {
+      setSuggestions([]);
+      setShowSuggestions(false);
+    }
+  }, [prompt]);
+
+  // Click outside suggestions
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (suggestionsRef.current && !suggestionsRef.current.contains(event.target) && 
+          textareaRef.current && !textareaRef.current.contains(event.target)) {
+        setShowSuggestions(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const handleSend = () => {
     if (!prompt.trim()) return;
     console.log('User Prompt:', prompt);
     // Logic for AI generation
     setPrompt('');
+    setShowSuggestions(false);
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
+    if (showSuggestions) {
+      if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        setSelectedIndex(prev => (prev < suggestions.length - 1 ? prev + 1 : prev));
+      } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        setSelectedIndex(prev => (prev > 0 ? prev - 1 : -1));
+      } else if (e.key === 'Enter' && selectedIndex >= 0) {
+        e.preventDefault();
+        handlePromptSelect(suggestions[selectedIndex]);
+      } else if (e.key === 'Escape') {
+        setShowSuggestions(false);
+      } else if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleSend();
+      }
+    } else {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            handleSend();
+        }
     }
   };
 
   const handlePromptSelect = (selectedPrompt) => {
     setPrompt(selectedPrompt);
     setIsPromptLibraryOpen(false);
+    setShowSuggestions(false);
     if (textareaRef.current) {
         textareaRef.current.focus();
+        // Set cursor to end
+        setTimeout(() => {
+            textareaRef.current.selectionStart = textareaRef.current.selectionEnd = selectedPrompt.length;
+        }, 0);
     }
   };
 
@@ -104,41 +162,58 @@ const HomePage = () => {
         
         <div className="home-content-wrapper">
           
-          {/* Badge / Pill */}
           <div className="blue-pill">
             <span style={{ background: 'rgba(255,255,255,0.2)', borderRadius: '50%', width: '6px', height: '6px' }}></span>
             New: Introducing Smart Templates
           </div>
 
-          {/* Hero Text */}
+
           <h1 className="home-title">
-            Build something <span className="text-gradient">Lovable</span>
+            Build something
           </h1>
           <p className="home-subtitle">
             Create appropriate Admin Panel for your business with Ucode AI
           </p>
 
-          {/* Centered Input "Island" */}
           <div className="prompt-container">
-            <textarea
-              ref={textareaRef}
-              className="prompt-textarea"
-              placeholder="Ask u-code to create an internal tool..."
-              value={prompt}
-              onChange={(e) => setPrompt(e.target.value)}
-              onKeyDown={handleKeyDown}
-              rows={1}
-            />
+            <div style={{ position: 'relative', width: '100%' }}>
+              <textarea
+                ref={textareaRef}
+                className="prompt-textarea"
+                placeholder="Ask u-code to create an internal tool..."
+                value={prompt}
+                onChange={(e) => setPrompt(e.target.value)}
+                onFocus={() => prompt.trim() && suggestions.length > 0 && setShowSuggestions(true)}
+                onKeyDown={handleKeyDown}
+                rows={1}
+              />
+              
+              {showSuggestions && (
+                <div className="search-suggestions" ref={suggestionsRef}>
+                  {suggestions.map((suggestion, index) => (
+                    <div 
+                      key={index} 
+                      className={`suggestion-item ${index === selectedIndex ? 'selected' : ''}`}
+                      onClick={() => handlePromptSelect(suggestion)}
+                      onMouseEnter={() => setSelectedIndex(index)}
+                    >
+                      <Sparkles size={14} className="suggestion-icon" />
+                      <span className="suggestion-text">
+                        {/* Highlight the matching part if we want to be fancy, but simple for now */}
+                        {suggestion}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
             
             <div className="prompt-footer">
               <div className="prompt-actions-left">
                 
-                {/* Add Button */}
                 <button className="action-btn" title="Add File">
                   <Plus size={18} />
                 </button>
-
-                {/* Templates Button */}
                 <button 
                   className="action-btn templates-btn-inline" 
                   onClick={() => setIsModalOpen(true)}
@@ -148,14 +223,11 @@ const HomePage = () => {
                   <span>Templates</span>
                 </button>
 
-                {/* Attach Button */}
                 <button className="action-btn" title="Attach">
                   <Paperclip size={16} />
                   <span>Attach</span>
                 </button>
-
-                 {/* Prompts Button (Triggers Modal) */}
-                <button 
+                  <button 
                     className={`action-btn ${isPromptLibraryOpen ? 'active' : ''}`}
                     onClick={() => setIsPromptLibraryOpen(true)}
                     title="Open Prompt Library"
@@ -167,12 +239,9 @@ const HomePage = () => {
               </div>
               
               <div className="prompt-actions-right">
-                 {/* Voice Input (Visual only) */}
                 <button className="action-btn" title="Voice Input">
                     <Mic size={18} />
                 </button>
-
-                {/* Send Button */}
                 <button 
                   className="send-btn-circle" 
                   onClick={handleSend}
@@ -188,13 +257,10 @@ const HomePage = () => {
 
       </div>
 
-      {/* Templates Modal */}
       <TemplateModal 
         isOpen={isModalOpen} 
         onClose={() => setIsModalOpen(false)} 
       />
-
-      {/* Prompts Library Modal */}
       <PromptLibraryModal
         isOpen={isPromptLibraryOpen}
         onClose={() => setIsPromptLibraryOpen(false)}

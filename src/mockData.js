@@ -158,4 +158,10 @@ export const samplePrompts = [
   "Develop a Booking System for a dental clinic.",
   "Create a Fintech dashboard for crypto portfolio tracking.",
   "Build a CMS for a tech blog with markdown support.",
+  "Generate a project management tool with Kanban boards.",
+  "Design a school management system for attendance and grades.",
+  "Create a customer support portal with ticket tracking.",
+  "Build an inventory management system for a warehouse.",
+  "Develop a fitness tracking app dashboard with charts.",
+  "Create a restaurant point of sale (POS) system UI.",
 ];
